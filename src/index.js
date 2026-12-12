@@ -20,7 +20,7 @@ export default {
     const isLoc = path === "/loc" && request.method === "POST";
     const authed = authorised(request, url, env);
     if (isLoc && !authed) {
-      await logPost(env, request, 401, "bad or missing token");
+      await logPost(env, request, 401, "bad or missing token: " + tokenShape(request, url, env));
       return new Response("unauthorised", { status: 401 });
     }
     // Everything below needs the shared token.
@@ -64,6 +64,20 @@ function authorised(request, url, env) {
     } catch {}
   }
   return false;
+}
+
+// Describes what token arrived (length, route, first/last char) vs. the secret — for debugging only.
+function tokenShape(request, url, env) {
+  const want = (env.TOKEN || "").trim();
+  const h = request.headers.get("authorization") || "";
+  let got = null, via = "none";
+  if (url.searchParams.has("token")) { got = url.searchParams.get("token"); via = "query"; }
+  else if (h.startsWith("Bearer ")) { got = h.slice(7); via = "bearer"; }
+  else if (h.startsWith("Basic ")) { try { got = atob(h.slice(6)).split(":").slice(1).join(":"); via = "basic"; } catch {} }
+  if (got == null) return `no token sent; secret is ${want.length} chars`;
+  const t = got.trim();
+  const shape = (x) => `${x.length} chars, starts '${x[0] || ""}' ends '${x[x.length - 1] || ""}'`;
+  return `got ${shape(t)} via ${via}${got !== t ? " (had whitespace)" : ""}; secret ${shape(want)}`;
 }
 
 // ---------------------------------------------------------------- location in
