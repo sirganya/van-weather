@@ -27,7 +27,8 @@ TANK_FREEZE_HOURS = "4"    # ...for this many consecutive hours
 TANK_HARD_C = "-5"         # or any single hour this cold (high priority alert either way)
 RAIN_24H_MM = "40"         # total rain over next 24h (serious only)
 RAIN_HOURLY_MM = "10"      # or any single hour this heavy (torrential)
-FORECAST_HOURS = "48"       # wind/frost/tank look-ahead; rain total is always 24h
+FORECAST_HOURS = "48"
+STALE_HOURS = "48"         # push a reminder if no location has been posted for this long       # wind/frost/tank look-ahead; rain total is always 24h
 # Secrets (set in dashboard → Settings → Variables and Secrets, or `wrangler secret put`):
 #   TOKEN           - shared secret the phone uses to post location
 #   PUSHOVER_TOKEN  - Pushover application API token

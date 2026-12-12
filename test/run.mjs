@@ -208,3 +208,12 @@ assert((await call("/ics/nope-nope-nope-nope.ics")).status === 404, "unknown ics
 const windCal = withCal.find((p) => /^SEVERE WIND/.test(p.po.title));
 const windIcs = await (await call(new URL(windCal.po.url).pathname)).text();
 assert(/DTSTART:20261101T180000Z/.test(windIcs) && /DTEND:20261102T030000Z/.test(windIcs), "wind event = strong window");
+
+// 15. stale location → one reminder push per day
+store.set("loc", JSON.stringify({ lat: 53.8, lon: -9.5, ts: new Date(Date.now() - 3 * 86400e3).toISOString(), source: "owntracks" }));
+store.delete("stale-nag");
+const before = pushes.length;
+await call("/check?token=s3cret");
+assert(pushes.length === before + 1 && /^Location stale/.test(pushes.at(-1).po.title), "stale location reminder sent");
+await call("/check?token=s3cret");
+assert(pushes.length === before + 1, "stale reminder not repeated within 24h");

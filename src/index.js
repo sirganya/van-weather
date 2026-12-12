@@ -111,6 +111,24 @@ async function receiveLocation(request, env) {
   return json(body._type ? [] : { ok: true, loc });
 }
 
+// No location for STALE_HOURS → one push a day until it's fixed. OwnTracks goes quiet after
+// reboots/updates and the app would otherwise keep checking an old spot without saying so.
+async function staleLocationWatchdog(env, loc) {
+  const staleH = +env.STALE_HOURS || 48;
+  const ageH = (Date.now() - Date.parse(loc.ts)) / 3600e3;
+  if (!(ageH >= staleH)) return;
+  const nagged = await env.WX.get("stale-nag", "json");
+  if (nagged && Date.now() - nagged.at < 24 * 3600e3) return;
+  try {
+    await notify(env, {
+      title: `Location stale — ${Math.round(ageH / 24)} day${ageH >= 48 ? "s" : ""} old`,
+      body: `Last position ${fmtT(loc.ts)} (${loc.source}). Alerts are for that spot, not where you are. Open OwnTracks and publish, or tap I'm here.`,
+      priority: 3,
+    });
+    await env.WX.put("stale-nag", JSON.stringify({ at: Date.now() }));
+  } catch {}
+}
+
 async function logPost(env, request, status, note) {
   try {
     const log = (await env.WX.get("posts", "json")) || [];
@@ -131,6 +149,7 @@ function distKm(a, b) {
 async function runCheck(env, { force }) {
   const loc = await env.WX.get("loc", "json");
   if (!loc) return { ok: false, reason: "no location yet" };
+  await staleLocationWatchdog(env, loc);
 
   const place = await resolvePlace(env, loc);
   const [official, forecast] = await Promise.all([
