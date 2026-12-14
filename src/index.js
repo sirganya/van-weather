@@ -12,6 +12,19 @@ export default {
     // The page itself is just static HTML; it shows nothing until the token is right.
     if (path === "/" && request.method === "GET") return page(env);
 
+    // Read-only position for side projects (scheduled tasks etc). Separate key: exposes location only.
+    if (path === "/where" && request.method === "GET") {
+      if (!env.LOCATION_KEY || url.searchParams.get("key") !== env.LOCATION_KEY) return new Response("unauthorised", { status: 401 });
+      const [loc, place] = await Promise.all([env.WX.get("loc", "json"), env.WX.get("place", "json")]);
+      if (!loc) return json({ ok: false, reason: "no location yet" });
+      const samePlace = place && place.lat === loc.lat && place.lon === loc.lon;
+      return json({
+        ok: true, lat: loc.lat, lon: loc.lon, ts: loc.ts, source: loc.source,
+        ageHours: +((Date.now() - Date.parse(loc.ts)) / 3600e3).toFixed(1),
+        label: samePlace ? place.label : null, country: samePlace ? place.country : null, names: samePlace ? place.names : [],
+      });
+    }
+
     // Calendar file for an alert. Ids are random, so no token needed (the link lives in the push itself).
     const ics = path.match(/^\/ics\/([A-Za-z0-9_-]{16,})\.ics$/);
     if (ics && request.method === "GET") return serveIcs(env, ics[1]);

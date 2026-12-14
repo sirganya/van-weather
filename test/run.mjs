@@ -7,7 +7,7 @@ const WX = {
   put: async (k, v) => { store.set(k, v); },
   delete: async (k) => { store.delete(k); },
 };
-const env = { WX, BASE_URL: "https://van.example", TOKEN: "s3cret", PUSHOVER_TOKEN: "apptoken", PUSHOVER_USER: "userkey", GUST_WARN_KMH: "70", GUST_SEVERE_KMH: "90", FROST_C: "0", RAIN_24H_MM: "40", RAIN_HOURLY_MM: "10", FORECAST_HOURS: "48", GREY_FREEZE_C: "0", GREY_FREEZE_HOURS: "2", GREY_HARD_C: "-2", GREY_LEAD_HOURS: "3", TANK_FREEZE_C: "-2", TANK_FREEZE_HOURS: "4", TANK_HARD_C: "-5" };
+const env = { WX, BASE_URL: "https://van.example", LOCATION_KEY: "readkey", TOKEN: "s3cret", PUSHOVER_TOKEN: "apptoken", PUSHOVER_USER: "userkey", GUST_WARN_KMH: "70", GUST_SEVERE_KMH: "90", FROST_C: "0", RAIN_24H_MM: "40", RAIN_HOURLY_MM: "10", FORECAST_HOURS: "48", GREY_FREEZE_C: "0", GREY_FREEZE_HOURS: "2", GREY_HARD_C: "-2", GREY_LEAD_HOURS: "3", TANK_FREEZE_C: "-2", TANK_FREEZE_HOURS: "4", TANK_HARD_C: "-5" };
 
 const pushes = [];
 const meteoalarmXml = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
@@ -217,3 +217,8 @@ await call("/check?token=s3cret");
 assert(pushes.length === before + 1 && /^Location stale/.test(pushes.at(-1).po.title), "stale location reminder sent");
 await call("/check?token=s3cret");
 assert(pushes.length === before + 1, "stale reminder not repeated within 24h");
+
+// 16. /where: read-only position behind its own key
+assert((await call("/where")).status === 401 && (await call("/where?key=s3cret")).status === 401, "/where rejects missing key and the main token");
+r = await call("/where?key=readkey"); const wh = await r.json();
+assert(wh.ok && typeof wh.lat === "number" && typeof wh.ageHours === "number", "/where returns position");
